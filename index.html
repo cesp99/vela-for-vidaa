@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#08090b" />
+    <title>Vela</title>
+    <style>
+      /* Pre-CSS paint guard: dark background + no scroll/overscroll before the
+         bundle loads, so the TV never flashes white. */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #08090b;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      #app,
+      #overlay {
+        position: relative;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="overlay"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

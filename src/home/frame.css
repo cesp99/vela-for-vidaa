@@ -1,0 +1,53 @@
+/* The frame. Everything is laid out in 1080p pixels and multiplied by --u, so it
+   lands identically on a 1080p or 4K UI plane. src/core/fit.ts sets --u and the
+   rest of these from the window. */
+body {
+  background: #000;
+}
+.look {
+  position: absolute;
+  left: var(--left);
+  top: var(--top);
+  width: calc(var(--u) * 1920);
+  height: calc(var(--u) * 1080);
+  contain: layout style;
+}
+/* The window the frame stands in. The sea fills it, whatever its shape. */
+.shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+}
+.look svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The stage sits above everything else. */
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  color: #f2f1ee;
+  text-align: center;
+  transition: opacity 140ms linear, visibility 0s linear 140ms;
+}
+.stage.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 320ms linear 260ms, visibility 0s;
+}
+.stage-note {
+  margin-top: calc(var(--u) * 104);
+  font-size: calc(var(--u) * 28);
+  line-height: 1.4;
+  color: #8d8d90;
+}

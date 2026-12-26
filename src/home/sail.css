@@ -1,0 +1,153 @@
+/* Sail: the home screen. */
+@font-face {
+  font-family: 'Inter V';
+  src: url('../assets/fonts/inter.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: block;
+}
+.sl {
+  font-family: 'Inter V', sans-serif;
+  color: #fff;
+}
+.shell {
+  background: #08090b;
+}
+.sl-sea {
+  position: absolute;
+  left: calc(var(--u) * -16);
+  top: calc(var(--u) * -9);
+  width: calc(var(--u) * 1952);
+  height: calc(var(--u) * 1098);
+  transform-origin: 50% 43%;
+  will-change: transform;
+}
+.sl-water,
+.sl-sky {
+  position: absolute;
+  inset: 0;
+}
+/* In a window that is not 16:9 the sea grows from its horizon until it reaches
+   the edges. The boat keeps its size and its place on the line. */
+.sl-water {
+  transform: scale(var(--sea));
+  transform-origin: 50% 43%;
+}
+.sl-sky {
+  background-size: 100% 100%;
+}
+/* The sprite is the rendered boat with its own broken reflection. */
+.sl-boat {
+  position: absolute;
+  left: 0;
+  top: calc(var(--u) * 274.5);
+  width: calc(var(--u) * 331.84);
+  height: calc(var(--u) * 274.5);
+  background-size: 100% 100%;
+}
+
+.sl-clock {
+  position: absolute;
+  right: calc(var(--u) * 96);
+  top: calc(var(--u) * 56);
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 22);
+  font-size: calc(var(--u) * 36);
+  line-height: 1;
+  letter-spacing: -0.012em;
+  font-feature-settings: 'tnum';
+}
+.sl-date {
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.66);
+}
+.sl-time {
+  font-weight: 600;
+}
+
+.sl-deck {
+  position: absolute;
+  inset: 0;
+}
+.sl-tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--u) * 323);
+  height: calc(var(--u) * 194);
+}
+.sl-glass,
+.sl-face {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--u) * 24);
+}
+.sl-glass {
+  background-size: calc(var(--u) * 1920 * var(--sea)) calc(var(--u) * 1080 * var(--sea));
+}
+.sl-face {
+  will-change: opacity;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgba(255, 255, 255, 0.075);
+}
+.sl-lit {
+  color: #0d0e10;
+  background: #f5f4f1;
+  opacity: 0;
+  box-shadow: 0 calc(var(--u) * 26) calc(var(--u) * 54) rgba(0, 0, 0, 0.42);
+  will-change: transform, opacity;
+}
+
+/* Sources are set in type; apps bring their own logo. */
+.sl-src {
+  font-size: calc(var(--u) * 48);
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  line-height: 1;
+}
+.sl-src span {
+  opacity: 0.56;
+}
+.sl-app {
+  --sw: 2.3;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 15);
+  font-size: calc(var(--u) * 38);
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1;
+}
+.sl-app i {
+  width: calc(var(--u) * 42);
+  height: calc(var(--u) * 42);
+}
+.sl-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  border-radius: calc(var(--u) * 134);
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.sl-rider {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 61;
+  width: calc(var(--u) * 323);
+  height: calc(var(--u) * 194);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.sl-rider .sl-src span {
+  opacity: 1;
+}
