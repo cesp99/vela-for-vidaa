@@ -1,6 +1,8 @@
 // Drives every page behind the home, the phone link (with a pretend server), rest and
 // reduced motion.   node tools/check/pages.cjs [group]     (needs a build served on BASE)
+//   SHARD=0/4 node tools/check/pages.cjs      every fourth group, to run in parallel
 const { firefox } = require('playwright-core');
+const { execFileSync } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path');
 const BASE = process.env.BASE || 'http://localhost:4173/';
 const FF = process.env.FIREFOX || undefined;
 const VERSION = require('../../package.json').version;
@@ -28,7 +30,7 @@ async function tv({ server, prefs, media, ua, at, size = [1920, 1080, 1], screen
   await page.routeWebSocket(/\/ws\/tv$/, (ws) => { box.tries++; box.ws = ws; ws.onMessage((m) => got.push({ ...JSON.parse(m), at: Date.now() })); if (server) ws.send(JSON.stringify(server)); });
   if (server) await page.route((u) => u.pathname === new URL(BASE).pathname, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), vela: '1', 'content-security-policy': "default-src 'self' data:; connect-src 'self' ws:; style-src 'self' 'unsafe-inline'" } }); });
   if (init) await page.addInitScript(init);
-  if (at) await page.route((u) => u.origin === at, async (r) => { const u = new URL(r.request().url()); const b = await ctx.request.get(new URL(u.pathname.slice(1), BASE).href); await r.fulfill({ status: b.status(), body: await b.body(), headers: { 'content-type': b.headers()['content-type'], ...(server ? { vela: '1' } : {}) } }); });
+  if (at) await page.route((u) => u.origin === at, async (r) => { const u = new URL(r.request().url()); if (server && u.pathname === '/api/session') return r.fulfill({ json: { signedIn: false, needsSetup: false, name: 'Bedroom' } }); const b = await ctx.request.get(new URL(u.pathname.slice(1), BASE).href); await r.fulfill({ status: b.status(), body: await b.body(), headers: { 'content-type': b.headers()['content-type'], ...(server ? { vela: '1' } : {}) } }); });
   await page.goto((at ? at + '/' : BASE) + (clock ? '?t=' + clock : ''), { waitUntil: 'load' }); await page.waitForTimeout(700);
   const t = {
     page, errs, got, box, wait: (ms) => page.waitForTimeout(ms),
@@ -67,8 +69,8 @@ const groups = {
         return { sea: covers('.sl-water'), shell: covers('.shell'), frame: f[0] >= -0.01 && f[1] >= -0.01 && f[2] <= W + 0.6 && f[3] <= H + 0.6, shape: Math.abs((f[2] - f[0]) / fr - 16 / 9) < 0.002, mid: Math.abs(f[0] + f[2] - W) <= 1.01 && Math.abs(f[1] + f[3] - H) <= 1.01, whole: Math.abs(f[0] * px - Math.round(f[0] * px)) < 0.02 && Math.abs(f[1] * px - Math.round(f[1] * px)) < 0.02, inside, scroll: document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H,
           horizon: Math.abs(sea[1] + (sea[3] - sea[1]) * 0.43 - (f[1] + fr * 463.14 / 1080 + 3 * fr / 1080)) < 1, boat: Math.abs((boat[2] - boat[0]) / fr - 331.84 / 1080) < 0.003 }; });
       const good = { sea: true, shell: true, frame: true, shape: true, mid: true, whole: true, inside: true, scroll: false, horizon: true, boat: true };
-      ok(n, await boxes(), good); await t.go('RE', 300); ok(n + ': a source fills it', await until(() => t.page.evaluate(() => { const r = document.querySelector('.sl-gate').getBoundingClientRect(); return r.left < -innerWidth * 0.1 && r.top < -innerHeight * 0.1 && r.right > innerWidth * 1.1 && r.bottom > innerHeight * 1.1; }), true), true);
-      await t.go('B', 900); await t.page.setViewportSize({ width: 1400, height: 700 }); await t.wait(300); ok(n + ': and follows a change', await boxes(), good); await t.end('window ' + n);
+      ok(n, await until(boxes, good), good); await t.go('RE', 300); ok(n + ': a source fills it', await until(() => t.page.evaluate(() => { const r = document.querySelector('.sl-gate').getBoundingClientRect(); return r.left < -innerWidth * 0.1 && r.top < -innerHeight * 0.1 && r.right > innerWidth * 1.1 && r.bottom > innerHeight * 1.1; }), true), true);
+      await t.go('B', 900); await t.page.setViewportSize({ width: 1400, height: 700 }); await t.wait(300); ok(n + ': and follows a change', await until(boxes, good), good); await t.end('window ' + n);
     }
   },
   async whole() {
@@ -107,7 +109,7 @@ const groups = {
     ok('not the preview', await t.page.evaluate(() => 'vela' in window), false); await t.go('RE', 900); ok('says it cannot', [await note(), t.last().s.playing, t.last('do')], ['Vela cannot switch to HDMI 1 yet. Press Back to return.', 'hdmi1', undefined]); await t.go('B', 900); ok('Back returns', [await t.tile(), t.last().s.screen], ['HDMI 1', 'home']);
     await t.say({ t: 'open', id: 'youtube' }, 900); ok('nor an app', await note(), 'Vela cannot open YouTube yet. Press Back to return.'); await t.say({ t: 'key', k: 'home' }, 700);
     await t.say(pair({ caps: { ...NONE, source: true } })); await t.say({ t: 'open', id: 'tv' }, 900); ok('says nothing once it can', [await note(), t.last('do').id], ['', 'tv']); await t.say({ t: 'key', k: 'home' }, 700); await t.say({ t: 'open', id: 'music' }, 900); ok('apps still not', await note(), 'Vela cannot open Music yet. Press Back to return.'); await t.say({ t: 'key', k: 'home' }, 700);
-    await t.say({ t: 'open', id: 'settings' }, 800); const s = await t.see(); ok('nothing made up', [s.rows[4], s.rows[5]], [['Picture', ''], ['Network', '']]); await t.go('DDDDDDE'); ok('nor here', (await t.see()).rows.map((r) => r[0]), ['Name', 'Model', 'Vela']); await t.go('BB'); await t.go('M'); ok('menu key does nothing', await t.open(), false); await t.end('stranger');
+    await t.say({ t: 'open', id: 'settings' }, 800); const s = await t.see(); ok('nothing made up', [s.rows[4], s.rows[5]], [['Picture', ''], ['Network', '']]); await t.go('DDDDDDE'); ok('nor here: the server’s name for it, and no model', (await t.see()).rows, [['Name', 'Bedroom'], ['Vela', VERSION]]); await t.go('BB'); await t.go('M'); ok('menu key does nothing', await t.open(), false); await t.end('stranger');
     const p = await tv({ at: 'http://192.0.2.7:4173' }); ok('a plain file server is a preview anywhere', await p.page.evaluate(() => 'vela' in window), true); await p.end('preview');
   },
   async report() {
@@ -146,7 +148,7 @@ const groups = {
     // the TV's own browser: nothing may pretend
     const t = await tv({ ua: 'Mozilla/5.0 (Linux) AppleWebKit/537.36 Chrome/88.0 Safari/537.36 VIDAA/9.0 Hisense' }); await t.go(TO_SETTINGS); let s = await t.see();
     ok('no made-up values', [s.rows[4], s.rows[5]], [['Picture', ''], ['Network', '']]); await t.go('DDDDE'); s = await t.see(); ok('picture says so', [s.rows, s.line], [[], 'For now, picture settings are in the TV’s own menu.']);
-    await t.go('BDE'); s = await t.see(); ok('network says so', [s.rows, s.line], [[], 'For now, Wi-Fi is set up in the TV’s own menu.']); await t.go('BB'); await t.go('M'); ok('menu key does nothing', await t.open(), false); await t.end('television');
+    await t.go('BDE'); s = await t.see(); ok('network says so', [s.rows, s.line], [[], 'For now, Wi-Fi is set up in the TV’s own menu.']); await t.go('BDE'); ok('no name or model without asking', (await t.see()).rows, [['Vela', VERSION]]); await t.go('BB'); await t.go('M'); ok('menu key does nothing', await t.open(), false); await t.end('television');
   },
   async search() {
     const t = await tv(); await t.go(TO_SEARCH); let s = await t.see(); ok('starts on g', s.lit, ['g']); ok('hint', s.line, 'Find a source, an app or a setting.');
@@ -202,8 +204,8 @@ const groups = {
   },
   async phones() {
     const t = await tv({ server: pair({ code: '482913' }) }); await t.go(TO_SETTINGS + 'E'); let s = await t.see();
-    ok('setup', [s.title, s.rows, s.side.replace(/\s*\n\s*/g, '|')], ['Phone remote', [], '192.168.1.20:8352|482 913']); await t.page.locator('.pg-qr').screenshot({ path: '/tmp/vela-qr-check.png' });
-    let read = null; try { read = require('child_process').execFileSync('zbarimg', ['-q', '--raw', '/tmp/vela-qr-check.png']).toString().trim(); } catch (e) { read = e.code === 'ENOENT' ? 'skipped' : 'unreadable'; } if (read !== 'skipped') ok('the square on screen reads', read, 'http://192.168.1.20:8352/#482913');
+    ok('setup', [s.title, s.rows, s.side.replace(/\s*\n\s*/g, '|')], ['Phone remote', [], '192.168.1.20:8352|482 913']); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-qr-'));
+    let read = null; try { await t.page.locator('.pg-qr').screenshot({ path: dir + '/qr.png' }); read = execFileSync('zbarimg', ['-q', '--raw', dir + '/qr.png']).toString().trim(); } catch (e) { read = e.code === 'ENOENT' ? 'skipped' : 'unreadable'; } finally { fs.rmSync(dir, { recursive: true, force: true }); } if (read !== 'skipped') ok('the square on screen reads', read, 'http://192.168.1.20:8352/#482913');
     await t.say(pair({ phones: PHONES }), 700); s = await t.see(); ok('phones appear by themselves', [s.side, s.rows.map((r) => r[0]), s.rows[0][1], s.lit], ['', ['iPhone', 'iPad', 'Reset'], 'Connected now', ['iPhone']]); ok('last seen', /^Seen \d+ \w+$/.test(s.rows[1][1]), true);
     await t.go('DE'); ok('asks first', [(await t.see()).lit, t.last('forget')], [['Remove iPad?'], undefined]); await t.go('U'); ok('moving away cancels', (await t.see()).rows[1][0], 'iPad'); await t.go('DE'); await t.go('E'); ok('forget', t.last('forget').id, 'b');
     await t.say(pair({ phones: [PHONES[0]] })); ok('list follows', (await t.see()).rows.map((r) => r[0]), ['iPhone', 'Reset']);
@@ -234,7 +236,9 @@ const groups = {
   browser = await firefox.launch({ executablePath: FF, headless: true });
   const want = process.argv.slice(2);
   const run = (g) => groups[g]().catch((e) => { bad++; console.log('  FAIL', g, 'stopped:', e.message.split('\n')[0]); });
-  const todo = Object.keys(groups).filter((g) => !want.length || want.includes(g));
+  const [part, of] = (process.env.SHARD || '0/1').split('/').map(Number);
+  const names = [...Object.keys(groups).filter((g) => g !== 'whole'), 'whole']; // it runs last, so it is counted last
+  const todo = names.filter((g, i) => i % of === part && (!want.length || want.includes(g)));
   const queue = todo.filter((g) => g !== 'whole'); // a few at a time, or none of them moves as it would
   await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   if (todo.includes('whole')) await run('whole'); // one browser has one full screen, so alone

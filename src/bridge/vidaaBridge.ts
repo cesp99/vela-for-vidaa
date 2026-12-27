@@ -3,8 +3,9 @@
 // the set itself, so the screens say so instead of pretending.
 
 import type { LauncherBridge } from './bridge';
+import type { Session } from '../link/protocol';
 import { link } from '../link/tvLink';
-import { fromAfar } from '../link/served';
+import { fromAfar, served } from '../link/served';
 import { mockBridge } from './mockBridge';
 import { embed } from '../core/embed';
 
@@ -28,22 +29,30 @@ function calledTelevision(): boolean {
   );
 }
 
-function ask(fn: (() => string) | undefined, known: string): string {
+function ask(fn: (() => string) | undefined): string {
   try {
-    return (fn && fn()) || known;
+    return (fn && fn()) || '';
   } catch (_e) {
-    return known;
+    return '';
   }
 }
 
 function makeVidaaBridge(): LauncherBridge {
-  // The model and the name are what this set says on the network. Its firmware
-  // changes, so that is only shown when the set itself can be asked.
+  // What cannot be asked stays empty, and the About page leaves it out.
   const info = {
-    model: ask(window.Hisense_GetModelName, '43A5FE'),
-    firmware: ask(window.Hisense_GetFirmWareVersion, ''),
-    name: 'Living room'
+    model: ask(window.Hisense_GetModelName),
+    firmware: ask(window.Hisense_GetFirmWareVersion),
+    name: ''
   };
+  // The name is the one the server gives to phones, so only a page that came from
+  // the server can ask for it. Nothing waits for the answer.
+  served.then((yes) => {
+    if (!yes) return;
+    fetch('/api/session', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((s: Session) => { info.name = s.name; })
+      .catch(() => undefined); // no name, then
+  });
   return {
     isMock: false,
     systemInfo: () => info,

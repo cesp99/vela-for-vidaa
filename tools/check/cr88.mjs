@@ -2,12 +2,12 @@
 // main-thread cost per frame at a 6x CPU slowdown. Get the browser once from
 // commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64/827102/chrome-linux.zip
 // CHROME88=<path to its chrome> node tools/check/cr88.mjs <look> 'RRDLU|E' <outPrefix> <debugPort>
-import { spawn } from 'node:child_process'; import fs from 'node:fs';
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [, , look, keys, out, port] = process.argv;
 const CHROME = process.env.CHROME88;
 if (!CHROME) { console.error('Set CHROME88 to a Chromium 88 binary, see the top of this file.'); process.exit(1); }
 const BASE = process.env.BASE || 'http://localhost:4173/';
-const dir = '/tmp/vela-cr88-' + look; fs.rmSync(dir, { recursive: true, force: true });
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vela-cr88-')); process.on('exit', () => { c.kill('SIGKILL'); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
 const c = spawn(CHROME, ['--headless', '--no-sandbox', '--hide-scrollbars', '--remote-debugging-port=' + port, '--user-data-dir=' + dir, '--window-size=1920,1080', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tabs; for (let i = 0; i < 40; i++) { try { tabs = await (await fetch('http://127.0.0.1:' + port + '/json')).json(); if (tabs.length) break; } catch {} await sleep(150); }
@@ -31,4 +31,4 @@ await shot(out + '-a.png');
 const rest = keys.split('|')[1] || ''; for (const k of rest.split('')) { await press(k); await sleep(130); } await shot(out + '-b.png'); await sleep(1500); await shot(out + '-c.png');
 const ms = (k) => ((b[k] - a[k]) * 1000 / n).toFixed(2);
 console.log(look.padEnd(9), 'frames', n, '| per frame at 6x slowdown: script', ms('ScriptDuration'), 'style', ms('RecalcStyleDuration'), 'layout', ms('LayoutDuration'), 'ms | heap', (b.JSHeapUsedSize / 1e6).toFixed(1), 'MB | errors', errs.length ? errs : 'none');
-ws.close(); c.kill();
+ws.close(); await new Promise((r) => { c.on('exit', r); c.kill(); });

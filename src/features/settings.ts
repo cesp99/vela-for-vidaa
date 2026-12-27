@@ -124,7 +124,7 @@ function pages(bridge: LauncherBridge, open: Open, refresh: () => void): Record<
   const about: Page = {
     title: 'About',
     rows: () => [
-      { id: 'name', label: 'Name', value: info.name, line: 'What other devices in the house call this TV.' },
+      { id: 'name', label: 'Name', value: info.name, line: 'What your phone calls this TV.' },
       { id: 'model', label: 'Model', value: info.model, line: 'A Hisense television.' },
       { id: 'firmware', label: 'Firmware', value: info.firmware,
         line: 'The TV’s own software. Vela runs on top of it and leaves it as it is.' },
