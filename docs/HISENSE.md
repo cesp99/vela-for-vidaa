@@ -3,7 +3,8 @@
 The driver in `server/internal/hisense` uses the network services a VIDAA set already runs for
 Hisense's own phone app. It was tested on a 43A5FE.
 
-Nothing contacts a television unless the server is started with `--tv-host`.
+Vela contacts a television only when the server is started with `--tv-host`, or when you run
+`vela pair-tv <ip>`.
 
 ## What works with what
 
@@ -31,12 +32,18 @@ A set that has been idle for long can accept a change and do nothing, so the dri
 whether the value moved and sends it once more if not.
 
 If the set's address changes, the driver looks for it by its device id. After a pairing, a new
-address must also present the pinned certificate.
+address must also present the pinned certificate. That check is made on the port of the remote
+service, 36669. The volume commands themselves go over plain HTTP, which proves nothing about who
+answers.
 
 ## Everything else: MQTT
 
 The set runs an MQTT 3.1.1 broker over TLS on port 36669. It accepts only clients that present a
 certificate it knows.
+
+The constants in the login come from the published notes and logs of
+[pyvidaa](https://github.com/warrenrees/pyvidaa) by Warren Rees (MIT), and the tests compare the
+login with those logs.
 
 ### The client certificate
 

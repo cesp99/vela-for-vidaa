@@ -46,7 +46,8 @@ The launcher also works as a plain web page without the server. It then has no p
 **Nothing pretends.** A screen never talks to the television directly. It asks a
 `LauncherBridge` (`src/bridge/bridge.ts`), where a capability that is `null` does not exist
 and the screens leave it out. On a computer a mock bridge answers for everything; on a TV
-only what really works is offered. The phone follows the same rule through `caps`.
+only what really works is offered, and a name or model it cannot find out is left out. The phone
+follows the same rule through `caps`.
 
 **Only `transform` and `opacity` move.** The TV has a slow processor and an old browser.
 All motion runs through one spring loop (`src/core/spring.ts`), which stops when nothing
@@ -63,8 +64,9 @@ latitude of 43° north (`src/home/daylight.ts`). Settings can also pin one sea.
 
 ## Building
 
-`npm run build` writes the pages to `dist/`. `server/build.sh` copies them into the server
-and builds three binaries: `vela` for this machine, `vela-arm` (ARMv7) and `vela-arm64`.
+`npm run build` writes the pages to `dist/`, with a copy of `THIRD_PARTY_NOTICES.md` beside them.
+`server/build.sh` copies them into the server and builds three binaries: `vela` for this machine,
+`vela-arm` (ARMv7) and `vela-arm64`.
 
 The pages are only embedded with the Go build tag `pages`. A plain `go build` compiles, but
 serves a placeholder that says so. Always use `server/build.sh` for anything that goes on a TV.

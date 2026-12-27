@@ -15,6 +15,7 @@ day, from dawn to night. Leave it alone for a few minutes and the tiles sink awa
 ## What it does
 
 - **One press to what you use.** Live TV, HDMI 1 to 3, AV and YouTube, in any order you like.
+  The YouTube tile opens the TV's own YouTube app.
 - **Your phone is a remote.** Scan the code on the TV: swipe to move, tap to select, type on
   its keyboard, change the volume. There is no app to install and no account.
 - **Smooth on a slow TV.** Interruptible springs that only move `transform` and `opacity`,
@@ -46,8 +47,9 @@ npm install
 npm run dev
 ```
 
-Open the printed address. The arrow keys move, Enter selects, and Esc or Backspace goes back.
-Press **T** to play a whole day in twelve seconds, or add `?t=21:30` to pin the clock.
+Open the printed address, which only works on this computer. The arrow keys move, Enter selects,
+and Esc or Backspace goes back. Press **T** to play a whole day in twelve seconds, or add
+`?t=21:30` to pin the clock.
 
 To try the phone remote as well, you need Go 1.26 or newer:
 
@@ -82,7 +84,7 @@ server/bin/vela --tv-host <address of the TV>
 
 ```bash
 npx playwright-core install firefox   # once, for the browser checks
-npm run check                         # everything, in parallel, one to two minutes
+npm run check                         # everything, in parallel, about a minute
 npm run typecheck
 npm run build                         # into dist/
 ```
@@ -91,12 +93,18 @@ npm run build                         # into dist/
 
 - [Inter](https://rsms.me/inter/) by Rasmus Andersson, under the
   [SIL Open Font License](src/assets/fonts/LICENSE-inter.txt)
-- The pyvidaa project, whose published logs the TV login is tested against
+- [Lucide](https://lucide.dev) icons, some of which come from
+  [Feather](https://feathericons.com) by Cole Bemis, see the
+  [third-party notices](THIRD_PARTY_NOTICES.md)
+- [pyvidaa](https://github.com/warrenrees/pyvidaa) by Warren Rees (MIT), whose published protocol
+  notes and logs the TV login is tested against
 - The sea and the boat were rendered in Blender, see `tools/render/`
 
-Vela is an independent project, not affiliated with Hisense, VIDAA, Google or Apple. YouTube,
-AirPlay and HDMI are trademarks of their owners.
+Vela is an independent project, not affiliated with, endorsed by or sponsored by Hisense, VIDAA,
+Google or Apple. The YouTube name and logo belong to Google. Hisense, VIDAA, AirPlay and HDMI are
+trademarks of their owners. Names are used only to say what Vela works with.
 
 ## License
 
-[MIT](LICENSE), except the Inter font, which keeps its own license.
+[MIT](LICENSE) for Vela's own code and artwork. The Inter font and the Lucide icons keep their own
+licenses, which are in the [third-party notices](THIRD_PARTY_NOTICES.md).
