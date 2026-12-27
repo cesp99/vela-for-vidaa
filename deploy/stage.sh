@@ -23,9 +23,9 @@ fi
 mkdir -p "$HERE/vela/bin"
 cp "$SRC" "$HERE/vela/bin/vela"
 chmod 755 "$HERE/vela/bin/vela"
-chmod 755 "$HERE/vela/supervisor.sh" "$HERE/autostart" 2>/dev/null || true
+chmod 755 "$HERE/vela/supervisor.sh"
 
 size=$(wc -c < "$HERE/vela/bin/vela")
 echo "staged deploy/vela/bin/vela ($size bytes, armv7)"
-echo "next: copy deploy/vela/ to the set (e.g. /APPS/vela), register deploy/autostart,"
-echo "      see docs/ONDEVICE.md."
+echo "next: copy deploy/vela/ to the set (e.g. /APPS/vela) and start its"
+echo "      supervisor.sh from the boot script, see docs/ONDEVICE.md."

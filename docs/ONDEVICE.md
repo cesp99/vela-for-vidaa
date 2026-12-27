@@ -33,8 +33,12 @@ deploy/stage.sh      # puts the binary into deploy/vela/bin
 ```
 
 Copy the contents of `deploy/vela/` to `/APPS/vela` on the TV, and check that `bin/vela` and
-`supervisor.sh` are executable. For the binary, a small HTTP server on the PC is far quicker than
-pasting through a shell. Compare checksums afterwards.
+`supervisor.sh` are executable. When you update a running copy, stop it first, see
+[Stopping and restarting](#stopping-and-restarting), and keep the `vela.conf` that is on the TV.
+
+For the binary, a small HTTP server on the PC is far quicker than pasting through a shell. Anyone on
+the network can read what it serves, so give it a new folder that holds only the binary, never one
+with the certificate in it. Stop the server as soon as the copy is done, and compare checksums.
 
 ## 2. Configure
 
@@ -58,8 +62,15 @@ Then pair, on the TV:
 
 ## 3. Register the app
 
-Installed web apps are listed in `/APPS/websdk/Appinfo.json`. Back it up, then add this to its
-`AppInfo` array. Keep the file's owner and mode, or the set may no longer be able to read it.
+Installed web apps are listed in `/APPS/websdk/Appinfo.json`. The set must be able to read the file
+afterwards, so note its owner and mode, and keep a backup:
+
+```sh
+ls -ln /APPS/websdk/Appinfo.json
+cp -p /APPS/websdk/Appinfo.json /APPS/websdk/Appinfo.json.vela-bak
+```
+
+Copy the file to the PC and add this to its `AppInfo` array:
 
 ```json
 {
@@ -77,10 +88,31 @@ Installed web apps are listed in `/APPS/websdk/Appinfo.json`. Back it up, then a
 
 `VELA_LAUNCHER_APP` must match the `Id` or the `AppName`.
 
+Check the edited file on the PC. A stray comma is enough to break the set's app list:
+
+```bash
+python3 -m json.tool Appinfo.json > /dev/null && echo fine
+```
+
+Copy it to the TV as `/APPS/vela/Appinfo.new`, compare checksums, and write it into the old file
+rather than over it, which keeps the owner and mode:
+
+```sh
+cat /APPS/vela/Appinfo.new > /APPS/websdk/Appinfo.json
+ls -ln /APPS/websdk/Appinfo.json     # same owner and mode as before
+rm /APPS/vela/Appinfo.new
+```
+
+Do not restart the TV until both checks are right.
+
 ## 4. Start at power-on
 
-Call `deploy/autostart`, or `/APPS/vela/supervisor.sh &`, from the set's boot script. Put it
-**after** whatever opens your root shell, so a mistake here cannot lock you out.
+Add this line to the set's boot script. Put it **after** whatever opens your root shell, so a mistake
+here cannot lock you out.
+
+```sh
+/bin/toybox_selinux setsid /APPS/vela/supervisor.sh >/dev/null 2>&1 &
+```
 
 The firewall drops incoming connections by default, so phones also need port 8352 opened. The
 firmware clears added rules from time to time, so the rule has to be put back in a loop:
@@ -95,6 +127,22 @@ done) &
 
 Check the script with `sh -n` before you restart the TV.
 
+## Stopping and restarting
+
+After a change to `vela.conf` or a new binary, on the TV:
+
+```sh
+/APPS/vela/supervisor.sh stop
+/bin/toybox_selinux setsid /APPS/vela/supervisor.sh >/dev/null 2>&1 &
+```
+
+`stop` takes the pid from `/APPS/vela/data/supervisor.pid`, makes sure it still is the supervisor,
+and waits until it and Vela are gone. Starting a second supervisor is refused, so always stop the
+first one. Without `setsid` it ends when you close the shell.
+
+> **Never pick processes to kill by searching `/proc/*/cmdline`.** One wrong match stops the TV's own
+> system processes, and Vela's entry there can be empty anyway.
+
 ## Checking
 
 `/APPS/vela/data/supervisor.log` should show lines like these. The remote service takes about half
@@ -105,18 +153,29 @@ remote service connected
 launcher: opening "vela" (installed)
 ```
 
+The log is kept to about 1 MB, plus one older copy in `supervisor.log.1`.
+
 | Problem | Look at |
 | --- | --- |
 | Black screen, or "This copy was built without its pages" | The binary was made with a plain `go build`. Use `server/build.sh` |
 | The stock home screen stays | `VELA_LAUNCHER_APP`, the certificate, the pairing |
 | Phones cannot connect | The firewall rule |
-| Vela stops when you close the shell | Start the supervisor with `setsid` |
+| Vela stops when you close the shell | Start the supervisor with `setsid`, as above |
+| The log says "already running" | [Stop the first one](#stopping-and-restarting) |
+| The log says "vela exited" again and again | The lines just above it. The wait grows to a minute |
+| You forgot the password | `/APPS/vela/bin/vela reset --data /APPS/vela/data` |
+
+The YouTube tile opens the set's own YouTube app.
 
 ## Removing it
 
-1. Take the lines out of the boot script, or restore its backup.
-2. Restore the backup of `Appinfo.json`.
-3. Restart the TV and delete `/APPS/vela`.
+1. Take Vela's lines out of the boot script, the firewall loop included.
+2. Stop the supervisor: `/APPS/vela/supervisor.sh stop`.
+3. Take the `vela` entry, and nothing else, out of a fresh copy of `Appinfo.json`. Check it and write
+   it back as in [step 3](#3-register-the-app). Do not restore the old backup: the set changes this
+   file too, and you would lose every app added since.
+4. Restart the TV. When it is up, delete `/APPS/vela`, which also holds the certificate and the
+   pairing, and `/APPS/websdk/Appinfo.json.vela-bak`.
 
-To keep Vela installed but give the stock home screen back, set `VELA_LAUNCHER_APP=""` and restart
-the supervisor.
+To keep Vela installed but give the stock home screen back, set `VELA_LAUNCHER_APP=""` in
+`vela.conf` and restart the supervisor.

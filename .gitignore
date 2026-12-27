@@ -12,9 +12,13 @@ deploy/vela/bin/
 *.pfx
 *.key
 *.crt
-hisense-pairing.json
-hisense-seen.json
-state.json
+*.cer
+*.der
+*.jks
+*.pkcs12
+*.apk
+hisense-*.json*
+state.json*
 deploy/vela/data/
 deploy/vela/private/
 
