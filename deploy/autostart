@@ -1,0 +1,12 @@
+#!/bin/sh
+# Vela autostart hook: what a rooted set runs at power-on. Where to call it from
+# depends on how the set was rooted, see docs/ONDEVICE.md.
+#
+# It must not hold up the boot, so the supervisor goes to the background.
+set -u
+
+APP=${VELA_APP_DIR:-/APPS/vela}
+
+"$APP/supervisor.sh" >/dev/null 2>&1 &
+
+exit 0
