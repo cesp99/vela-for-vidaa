@@ -9,6 +9,5 @@ export default defineConfig({
     cssTarget: 'chrome87',
     assetsInlineLimit: 8192,
     rollupOptions: { input: { index: 'index.html', remote: 'remote.html' } }
-  },
-  server: { host: true }
+  }
 });

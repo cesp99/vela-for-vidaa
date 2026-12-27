@@ -16,14 +16,14 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host",
+    "build": "tsc --noEmit && vite build && cp THIRD_PARTY_NOTICES.md dist/",
+    "preview": "vite preview",
     "server": "npm run build && server/build.sh",
     "check": "node tools/check/all.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",
     "typescript": "^5.6.0",
-    "vite": "^5.4.0"
+    "vite": "^6.4.6"
   }
 }
