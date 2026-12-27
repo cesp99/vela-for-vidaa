@@ -51,6 +51,7 @@ function pretend(o = {}) {
       if (f.lock) return r.fulfill({ status: 429, json: { retry: f.lock } });
       if (what === 'setup') {
         if (b.code !== f.code) return r.fulfill({ status: 403 });
+        if (/^password/i.test(b.password)) return r.fulfill({ status: 422 });
         f.password = b.password; f.needsSetup = false;
       } else if (b.password !== f.password) return r.fulfill({ status: 403 });
       f.signedIn = true;
@@ -510,10 +511,22 @@ const checks = {
     ok(!p.url().includes('#'), 'address bar is clean: ' + p.url());
     eq(await p.locator('.lock input').getAttribute('placeholder'), 'Choose a password');
     await p.locator('.lock input').click();
-    await p.keyboard.type('short');
+    await p.keyboard.type('sailing');
     await p.keyboard.press('Enter');
-    eq(await p.locator('.lock input').getAttribute('placeholder'), 'At least 6 characters');
+    eq(await p.locator('.lock input').getAttribute('placeholder'), 'At least 8 characters');
     eq(f.posts.length, 0);
+    await p.keyboard.type('password1');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(150);
+    eq(await p.locator('.lock input').getAttribute('placeholder'), 'Too easy to guess');
+    await p.setViewportSize({ width: 360, height: 740 });
+    ok(await p.locator('.lock input').evaluate((i) => {
+      const s = getComputedStyle(i), c = document.createElement('canvas').getContext('2d');
+      c.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily;
+      return c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    }), 'and it fits a small phone');
+    await p.setViewportSize({ width: 390, height: 844 });
+    f.posts.length = 0;
     await p.keyboard.type('longer one');
     await p.keyboard.press('Enter');
     await p.waitForTimeout(500);
@@ -529,12 +542,12 @@ const checks = {
     await i.click();
     await p.keyboard.type('11x1111');
     eq(await i.getAttribute('placeholder'), 'Choose a password');
-    await p.keyboard.type('sailing');
+    await p.keyboard.type('longer one');
     await p.keyboard.press('Enter');
     await p.waitForTimeout(200);
     eq(await i.getAttribute('placeholder'), 'Wrong code');
     await p.keyboard.type('482913');
-    await p.keyboard.type('sailing');
+    await p.keyboard.type('longer one');
     await p.locator('.go').click();
     await p.waitForTimeout(400);
     eq(await word(p), 'HDMI 1');
@@ -562,7 +575,7 @@ const checks = {
     eq(await i.getAttribute('placeholder'), 'Password');
     f.lock = 0;
     await i.click();
-    await p.keyboard.type('sailing');
+    await p.keyboard.type('sailing'); // shorter than a new one may be
     await p.keyboard.press('Enter');
     await p.waitForTimeout(400);
     eq(await word(p), 'HDMI 1');

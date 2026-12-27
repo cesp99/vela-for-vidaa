@@ -23,7 +23,7 @@ async function until(name, ask, want, ms = 4000) { const end = Date.now() + ms; 
 
 (async () => {
   await start(); const b = await launch(); const errs = [];
-  const open = async (url, o) => { const ctx = await b.newContext(o); const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/Forbidden|403|429|401|can.t establish|interrupted/i.test(m.text()) && errs.push(m.text())); await p.goto(url, { waitUntil: 'load' }); await p.evaluate(() => document.fonts.ready.then(() => 1)); return p; };
+  const open = async (url, o) => { const ctx = await b.newContext(o); const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/Forbidden|403|422|429|401|can.t establish|interrupted/i.test(m.text()) && errs.push(m.text())); await p.goto(url, { waitUntil: 'load' }); await p.evaluate(() => document.fonts.ready.then(() => 1)); return p; };
   const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, userAgent: IPHONE };
   const word = (p) => p.evaluate(() => { const w = [...document.querySelectorAll('.word')].pop(); return w ? w.textContent.trim() : ''; });
   const screen = (p) => p.evaluate(() => document.getElementById('app').dataset.screen);
@@ -45,7 +45,8 @@ async function until(name, ask, want, ms = 4000) { const end = Date.now() + ms; 
   if (qr) ok('the QR code says the same', [new URL(qr).port, new URL(qr).hash], [String(PORT), '#' + code]);
   const ph = await open(BASE + '/remote#' + code, mobile); await until('phone asks to choose', () => screen(ph), 'lock');
   ok('the code leaves the address bar', await ph.evaluate(() => location.hash), '');
-  const field = ph.locator('.lock input'); await field.fill('short'); await field.press('Enter'); await sleep(500); ok('five letters are not enough', await screen(ph), 'lock');
+  const field = ph.locator('.lock input'); await field.fill('harbour'); await field.press('Enter'); await sleep(500); ok('seven letters are not enough', await screen(ph), 'lock');
+  await field.fill('Password123'); await field.press('Enter'); await until('nor is what everybody picks', () => ph.evaluate(() => document.querySelector('.lock').innerText + document.querySelector('.lock input').placeholder).then((s) => /Too easy to guess/.test(s)), true);
   await field.fill('quiet harbour'); await field.press('Enter'); await until('signed in', () => screen(ph), 'pad');
   await until('TV lists the phone', async () => /iPhone/.test(await text()) && !(await text()).includes(code.slice(0, 3) + ' ' + code.slice(3)), true);
   await until('phone knows the page', () => word(ph), 'Settings');

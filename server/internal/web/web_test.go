@@ -26,7 +26,8 @@ func TestSetup(t *testing.T) {
 	good := r.code()
 	bad := fmt.Sprintf("%06d", (atoi(good)+1)%1_000_000)
 	p.setup(403, bad, password)
-	p.setup(422, good, "12345")
+	p.setup(422, good, "1234567")
+	p.setup(422, good, "Password123")
 	p.login(409, password)
 	if p.signedIn() {
 		t.Fatal("signed in without a password")
@@ -134,25 +135,39 @@ func TestLockoutAcrossAddresses(t *testing.T) {
 			t.Fatal(i, err)
 		}
 	}
-	// With the shared allowance gone, a new address still has one try, not two.
+	// With the shared allowance gone a new address waits, a known one does not.
 	x := r.from(phoneB, android)
-	x.login(403, "wrong one")
-	x.login(429, password)
+	if b := x.login(429, password); strings.TrimSpace(b) != `{"retry":120}` {
+		t.Fatal(b)
+	}
 	r.from(phoneA, iphone).login(204, password)
-	r.clock.add(30 * time.Second)
+	r.clock.add(2 * time.Minute)
 	x.login(204, password)
 }
 
 func TestManyAddressesCannotKeepTheOwnerOut(t *testing.T) {
-	r, _, _ := ready(t, tv.Caps{})
+	r, phone, onTV := ready(t, tv.Caps{})
 	guest := netip.MustParseAddr("10.0.0.1")
-	for range 100 {
-		guest = guest.Next()
-		if _, err := r.auth.Login(guest, "wrong one", ""); err != auth.ErrWrong {
-			t.Fatal(err)
+	attack := func() {
+		for range 100 {
+			guest = guest.Next()
+			r.auth.Login(guest, "wrong one", "")
 		}
 	}
-	r.from(phoneB, android).login(204, password)
+	attack()
+	phone.open("/ws/phone").say(`{"t":"key","k":"up"}`)
+	onTV.hear("key")
+	// A new address becomes known when a signed-in phone calls from it.
+	moved := r.from(phoneB, iphone)
+	moved.login(429, password)
+	moved.cookie = "vela=" + cookieOf(phone)
+	if !moved.signedIn() {
+		t.Fatal("signed out by a new address")
+	}
+	moved.want(204, "POST", "/api/logout", "")
+	moved.cookie = ""
+	attack()
+	moved.login(204, password)
 }
 
 func TestParallelGuessesAreCounted(t *testing.T) {
@@ -195,7 +210,7 @@ func TestSessionLife(t *testing.T) {
 	// A restart remembers it.
 	r.auth.Close()
 	again := auth.Open(auth.Options{Dir: r.dir, Now: r.clock.now, Up: r.clock.since})
-	if _, ok := again.Session(cookieOf(phone)); !ok {
+	if _, ok := again.Session(netip.MustParseAddr(phoneA), cookieOf(phone)); !ok {
 		t.Fatal("forgotten after a restart")
 	}
 	r.clock.add(181 * day)

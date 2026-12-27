@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -799,6 +801,39 @@ func TestSSDPAnswers(t *testing.T) {
 	got := ssdpSearch(bg, c.LocalAddr().String(), 150*time.Millisecond)
 	if len(got) != 1 || got[0] != "http://127.0.0.1:38400/a.xml" {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestOnlyHomeAddressesAreTelevisions(t *testing.T) {
+	for a, want := range map[string]bool{
+		"192.168.1.9": true, "10.0.0.9": true, "169.254.3.4": true, "127.0.0.1": true, "8.8.8.8": false, "100.64.0.1": false,
+	} {
+		if atHome(netip.MustParseAddr(a)) != want {
+			t.Error(a)
+		}
+	}
+}
+
+// Whatever a device sends, a line in the log stays a line.
+func TestLongAnswersStayOutOfTheLog(t *testing.T) {
+	long := strings.Repeat("9x", 20_000)
+	answer := http.StatusInternalServerError
+	set := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(answer)
+		fmt.Fprintf(w, "<a><errorCode>%s</errorCode><CurrentVolume>%s</CurrentVolume></a>", long, long)
+	}))
+	defer set.Close()
+	r := &renderer{addr: strings.TrimPrefix(set.URL, "http://"), control: "/c", service: renderingPrefix + "1"}
+	for _, answer = range []int{http.StatusInternalServerError, http.StatusOK} {
+		if _, err := r.volume(bg, newHTTP(time.Second)); err == nil || len(err.Error()) > 120 {
+			t.Errorf("HTTP %d: %.200v", answer, err)
+		}
+	}
+	var out bytes.Buffer
+	d := &Driver{cfg: Config{Log: log.New(&out, "", 0)}}
+	d.logf("UPnP: %v", errors.New(long))
+	if out.Len() > 450 {
+		t.Error(out.Len())
 	}
 }
 

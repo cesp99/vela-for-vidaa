@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"syscall"
 	"time"
 )
 
@@ -60,6 +62,32 @@ func load(dir string) (state, error) {
 		}
 	}
 	return s, nil
+}
+
+// Holds says whether this folder has a password in it. A file that cannot be
+// read or understood counts: there is something to erase.
+func Holds(dir string) bool {
+	s, err := load(dir)
+	return err != nil || s.Password != nil
+}
+
+// tighten closes our folder to other users, in case something else made it
+// first. A folder with others in it besides our own "tv" is shared with more
+// than Vela, such as a home or /tmp, and closing that could break the machine;
+// the files in it are private by themselves.
+func tighten(dir string) error {
+	i, err := os.Stat(dir)
+	if err != nil || !i.IsDir() || i.Mode().Perm()&0o077 == 0 || i.Mode()&os.ModeSticky != 0 {
+		return nil // what is wrong with the folder is said when saving fails
+	}
+	if s, ok := i.Sys().(*syscall.Stat_t); !ok || int(s.Uid) != os.Geteuid() {
+		return nil
+	}
+	in, err := os.ReadDir(dir)
+	if err != nil || slices.ContainsFunc(in, func(e fs.DirEntry) bool { return e.IsDir() && e.Name() != "tv" }) {
+		return nil
+	}
+	return os.Chmod(dir, 0o700)
 }
 
 // probe finds out whether saving will work before anything depends on it.

@@ -21,11 +21,10 @@ import (
 	"slices"
 	"sync"
 	"time"
-	"unicode/utf8"
 )
 
 const (
-	PasswordMin = 6 // PASSWORD_MIN in src/link/protocol.ts
+	PasswordMin = 8 // for a new one; PASSWORD_MIN in src/link/protocol.ts
 	SessionLife = 180 * 24 * time.Hour
 
 	saltLen = 16
@@ -51,7 +50,7 @@ var (
 	ErrWrong    = errors.New("wrong code or password")
 	ErrSetUp    = errors.New("a password is already set")
 	ErrNotSetUp = errors.New("no password is set")
-	ErrWeak     = errors.New("password too short")
+	ErrWeak     = errors.New("password too short or too common")
 )
 
 // Locked means: not now, try again later.
@@ -117,6 +116,9 @@ func Open(o Options) *Auth {
 	// without a home screen. Going on without a password is safe, since choosing
 	// one needs the code on the TV.
 	os.MkdirAll(o.Dir, 0o700)
+	if err := tighten(o.Dir); err != nil {
+		o.Log.Printf("other users of this machine can look into the data folder: %v", err)
+	}
 	st, err := load(o.Dir)
 	if errors.Is(err, errDamaged) {
 		file := filepath.Join(o.Dir, stateFile)
@@ -217,7 +219,7 @@ func (a *Auth) Setup(from netip.Addr, code, pass, name string) (string, error) {
 	}
 	a.st.Password = p
 	a.code, a.old = codeNone, codeNone
-	a.limit.hit(from)
+	a.limit.hit(from, a.steady())
 	token := a.signIn(name)
 	a.mu.Unlock()
 
@@ -244,7 +246,7 @@ func (a *Auth) checkSetup(from netip.Addr, code, pass string) error {
 		}
 		return ErrWrong
 	}
-	if utf8.RuneCountInString(pass) < PasswordMin {
+	if weak(pass) {
 		return ErrWeak
 	}
 	return nil
@@ -278,7 +280,7 @@ func (a *Auth) Login(from netip.Addr, pass, name string) (string, error) {
 		a.mu.Unlock()
 		return "", ErrWrong
 	}
-	a.limit.hit(from)
+	a.limit.hit(from, a.steady())
 	token := a.signIn(name)
 	a.mu.Unlock()
 	a.save()
@@ -352,8 +354,9 @@ func (a *Auth) drop(id string) bool {
 	return len(a.st.Sessions) != n
 }
 
-// Session finds whose cookie this is and counts it as used.
-func (a *Auth) Session(token string) (id string, ok bool) {
+// Session finds whose cookie this is and counts it as used. The limiter learns
+// the address, which is how it knows the phones again after a restart.
+func (a *Auth) Session(from netip.Addr, token string) (id string, ok bool) {
 	if token == "" {
 		return "", false
 	}
@@ -364,6 +367,7 @@ func (a *Auth) Session(token string) (id string, ok bool) {
 	for _, s := range a.st.Sessions {
 		if subtle.ConstantTimeCompare(sum[:], s.Hash) == 1 && !a.expired(s) {
 			a.touch(s)
+			a.limit.meet(from, a.steady())
 			return s.ID, true
 		}
 	}

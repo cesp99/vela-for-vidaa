@@ -12,7 +12,8 @@ import (
 // The login of the set's remote service. It is the one Hisense's own phone app
 // performs: a client id that carries a short hash of itself, and a user name and
 // password made from the time. It only opens the door to the pairing dialog; the
-// four digits on the screen are what authorise us. Sources: docs/HISENSE.md.
+// four digits on the screen are what authorise us. The constants are published by the
+// open source pyvidaa project (https://github.com/warrenrees/pyvidaa, MIT).
 const (
 	idPattern    = "38D65DC30F45109A369A86FCE866A85B"
 	saltModern   = "h!i@s#$v%i^d&a*a"

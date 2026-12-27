@@ -128,7 +128,7 @@ export function createLock(on: LockEvents): Lock {
       put('choose');
       return;
     }
-    if (ask === 'choose' && v.length < PASSWORD_MIN) { no('At least ' + PASSWORD_MIN + ' characters'); return; }
+    if (ask === 'choose' && Array.from(v).length < PASSWORD_MIN) { no('At least ' + PASSWORD_MIN + ' characters'); return; }
     busy = true;
     box.classList.add('busy');
     try {
@@ -146,7 +146,7 @@ export function createLock(on: LockEvents): Lock {
         if (ask === 'choose') { code = ''; put('code', 'Wrong code'); on.refused(); }
         else no('Wrong password');
       } else if (r.status === 409) on.stale(ask === 'choose' ? 'Password already chosen' : undefined);
-      else if (r.status === 422) no('At least ' + PASSWORD_MIN + ' characters');
+      else if (r.status === 422) no('Too easy to guess'); // the length was checked above
       else no('The TV did not answer');
     } catch (_e) {
       on.unreachable();

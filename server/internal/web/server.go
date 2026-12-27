@@ -1,5 +1,5 @@
 // Package web is the HTTP side: the two pages, signing in, and the doors to
-// the hub. docs/REMOTE.md has the rules it enforces, by number.
+// the hub. The rules it enforces are under Security in docs/REMOTE.md.
 package web
 
 import (
@@ -168,8 +168,9 @@ func (s *Server) root(w http.ResponseWriter, r *http.Request) {
 // who finds the session of a request. Cookies ignore ports, so another program
 // on the same address may have set one with our name: every one gets a try.
 func (s *Server) who(r *http.Request) (token, id string, ok bool) {
+	from := addrOf(r.RemoteAddr)
 	for _, c := range r.CookiesNamed(cookieName) {
-		if id, ok := s.auth.Session(c.Value); ok {
+		if id, ok := s.auth.Session(from, c.Value); ok {
 			return c.Value, id, true
 		}
 	}

@@ -97,7 +97,7 @@ export type FromTv =
 
 // ---- HTTP (JSON, same origin) ---------------------------------------------
 // GET  /api/session              -> Session
-// POST /api/setup    SetupBody   -> 204 | 403 wrong code | 409 already set up | 422 weak password | 429 Locked
+// POST /api/setup    SetupBody   -> 204 | 403 wrong code | 409 already set up | 422 too short or too common | 429 Locked
 // POST /api/login    LoginBody   -> 204 | 403 wrong password | 409 not set up | 429 Locked
 // POST /api/logout               -> 204
 // GET  /ws/phone (cookie)        -> FromPhone / ToPhone
@@ -117,4 +117,5 @@ export interface LoginBody {
 export interface Locked {
   retry: number; // seconds until another attempt is accepted
 }
-export const PASSWORD_MIN = 6;
+// For a new password only: one chosen under an older rule still signs in.
+export const PASSWORD_MIN = 8;

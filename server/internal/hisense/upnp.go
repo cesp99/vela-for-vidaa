@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -151,7 +152,7 @@ func (r *renderer) call(ctx context.Context, hc *http.Client, action, args, answ
 		return "", err
 	}
 	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%s: HTTP %d, UPnP error %q", action, res.StatusCode, xmlText(b, "errorCode"))
+		return "", fmt.Errorf("%s: HTTP %d, UPnP error %.40q", action, res.StatusCode, xmlText(b, "errorCode"))
 	}
 	return xmlText(b, answer), nil
 }
@@ -161,7 +162,11 @@ func (r *renderer) volume(ctx context.Context, hc *http.Client) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return strconv.Atoi(s)
+	v, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, fmt.Errorf("GetVolume: %.40q is not a number", s)
+	}
+	return v, nil
 }
 
 func (r *renderer) setVolume(ctx context.Context, hc *http.Client, v int) error {
@@ -216,6 +221,11 @@ func xmlText(b []byte, name string) string {
 	}
 }
 
+// atHome: where our television can be, this machine included.
+func atHome(a netip.Addr) bool {
+	return a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback()
+}
+
 // ssdpSearch asks the network which media renderers there are and returns where
 // each describes itself. Used only to find our set again under a new address.
 func ssdpSearch(ctx context.Context, group string, wait time.Duration) []string {
@@ -242,6 +252,9 @@ func ssdpSearch(ctx context.Context, group string, wait time.Duration) []string 
 		n, from, err := c.ReadFromUDP(buf)
 		if err != nil {
 			break
+		}
+		if !atHome(from.AddrPort().Addr().Unmap()) {
+			continue
 		}
 		for line := range strings.SplitSeq(string(buf[:n]), "\r\n") {
 			k, v, _ := strings.Cut(line, ":")

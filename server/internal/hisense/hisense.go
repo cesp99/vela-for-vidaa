@@ -13,6 +13,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -827,7 +828,10 @@ func (d *Driver) openLauncher(reason string) {
 	d.send("ui_service", "launchapp", d.launch)
 }
 
-func (d *Driver) logf(format string, args ...any) { d.cfg.Log.Printf("tv: "+format, args...) }
+// logf keeps lines short: errors can quote what the other side sent, at any length.
+func (d *Driver) logf(format string, args ...any) {
+	d.cfg.Log.Printf("tv: %.400s", fmt.Sprintf(format, args...))
+}
 
 func (d *Driver) sleep(t time.Duration) {
 	select {

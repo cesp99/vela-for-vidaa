@@ -243,6 +243,10 @@ func pairTV(o options, host string) error {
 }
 
 func reset(o options) error {
+	nothing := fmt.Errorf("nothing to reset, there is no password in %s. If Vela was started with --data, give reset the same --data <folder>", o.data)
+	if _, err := os.Stat(o.data); errors.Is(err, fs.ErrNotExist) {
+		return nothing // locking would create it
+	}
 	unlock, pid, err := lock(o.data)
 	if pid > 0 {
 		// The running server holds the sessions in memory, so it has to do this.
@@ -256,11 +260,14 @@ func reset(o options) error {
 		return err
 	}
 	defer unlock()
+	if !auth.Holds(o.data) {
+		return nothing
+	}
 	a := auth.Open(auth.Options{Dir: o.data, Log: log.New(os.Stderr, "", 0)})
 	if err := a.Reset(); err != nil {
 		return err
 	}
-	fmt.Println("Password erased, every phone signed out.")
+	fmt.Printf("Password erased in %s, every phone signed out.\n", o.data)
 	return nil
 }
 

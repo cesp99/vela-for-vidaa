@@ -118,7 +118,9 @@ func source(a netip.Addr) netip.Prefix {
 	return p
 }
 
-// nearby: private, link-local or loopback.
+// nearby: private, link-local or loopback. It goes by the range alone and not by
+// the networks this machine is on: a phone may be on another network of the same
+// home, and a stranger the router lets in under its own address would pass both.
 func nearby(a netip.Addr) bool {
 	return a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback()
 }

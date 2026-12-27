@@ -51,7 +51,7 @@ func (h *Hub) work(ctx context.Context) {
 				now = err.Error()
 			}
 			if now != said && err != nil && ctx.Err() == nil {
-				h.log.Printf("television: %v", err)
+				h.log.Printf("television: %.400v", err)
 			}
 			said = now
 		}

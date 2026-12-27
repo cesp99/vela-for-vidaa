@@ -12,13 +12,14 @@ const (
 	forgetAfter = 24 * time.Hour
 	maxTracked  = 1024
 
-	// Across all addresses: one machine can take many addresses on a home
-	// network, so misses also draw from a shared allowance that refills slowly.
+	// One machine can take as many addresses as it likes on a home network, so
+	// all the addresses we do not know draw their misses from one allowance: 20
+	// at once, then 720 a day. A single guessing address, slowed down by its own
+	// waits, never uses it up.
 	sharedMisses = 20
-	sharedRefill = 30 * time.Second
-	// The exception: an address without a miss in this long always gets a try, or
-	// one guest with many addresses could keep the owner out by guessing.
-	recently = 15 * time.Minute
+	sharedRefill = 2 * time.Minute
+
+	maxKnown = maxSessions
 )
 
 type tries struct {
@@ -32,30 +33,53 @@ type limiter struct {
 	from   map[netip.Prefix]*tries
 	shared float64 // misses already drawn from the shared allowance
 	at     time.Time
+
+	// Addresses a signed-in phone has used, and when it last did. They neither
+	// draw from the shared allowance nor wait for it, or a guest who keeps it
+	// empty would keep the owner out too. Their own misses still make them wait.
+	known map[netip.Addr]time.Time
 }
 
-// source groups what one machine can hop between: IPv6 hands out a whole /64.
-func source(a netip.Addr) netip.Prefix {
-	a = a.Unmap().WithZone("")
+func plain(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
+
+// source is whose misses count together. IPv6 hands one machine a whole /64, but
+// a known address counts alone, so its neighbours cannot lock it.
+func (l *limiter) source(a netip.Addr) netip.Prefix {
+	a = plain(a)
 	bits := a.BitLen()
-	if a.Is6() {
+	if a.Is6() && !l.knows(a) {
 		bits = 64
 	}
 	p, _ := a.Prefix(bits)
 	return p
 }
 
+func (l *limiter) knows(a netip.Addr) bool {
+	_, ok := l.known[plain(a)]
+	return ok
+}
+
+// meet makes an address known. It does not forgive misses: somebody else may be
+// guessing from behind the same address.
+func (l *limiter) meet(a netip.Addr, now time.Time) {
+	if l.known == nil {
+		l.known = map[netip.Addr]time.Time{}
+	}
+	if !l.knows(a) && len(l.known) >= maxKnown {
+		dropOldest(l.known, func(t time.Time) time.Time { return t })
+	}
+	l.known[plain(a)] = now
+}
+
 // wait says how long this address must hold off; zero means go ahead.
 func (l *limiter) wait(a netip.Addr, now time.Time) time.Duration {
 	l.refill(now)
-	t := l.from[source(a)]
-	if t == nil {
-		return 0 // see the exception above
+	var d time.Duration
+	if t := l.from[l.source(a)]; t != nil {
+		d = t.until.Sub(now)
 	}
-	d := t.until.Sub(now)
-	if over := l.shared - (sharedMisses - 1); over > 0 {
-		shared := time.Duration(over * float64(sharedRefill))
-		d = max(d, min(shared, t.last.Add(recently).Sub(now)))
+	if over := l.shared - (sharedMisses - 1); over > 0 && !l.knows(a) {
+		d = max(d, time.Duration(over*float64(sharedRefill)))
 	}
 	return max(d, 0)
 }
@@ -69,15 +93,17 @@ func (l *limiter) refill(now time.Time) {
 
 func (l *limiter) miss(a netip.Addr, now time.Time) {
 	l.refill(now)
-	l.shared = min(l.shared+1, sharedMisses)
-	k := source(a)
+	if !l.knows(a) {
+		l.shared = min(l.shared+1, sharedMisses)
+	}
+	k := l.source(a)
 	t := l.from[k]
 	if t == nil || now.Sub(t.last) > forgetAfter {
 		if l.from == nil {
 			l.from = map[netip.Prefix]*tries{}
 		}
 		if t == nil && len(l.from) >= maxTracked {
-			l.dropOldest()
+			dropOldest(l.from, func(t *tries) time.Time { return t.last })
 		}
 		t = &tries{}
 		l.from[k] = t
@@ -93,15 +119,20 @@ func (l *limiter) miss(a netip.Addr, now time.Time) {
 	}
 }
 
-func (l *limiter) hit(a netip.Addr) { delete(l.from, source(a)) }
+// hit is a right guess: the misses are forgiven and the address is known.
+func (l *limiter) hit(a netip.Addr, now time.Time) {
+	delete(l.from, l.source(a))
+	l.meet(a, now)
+}
 
-func (l *limiter) dropOldest() {
-	var oldest netip.Prefix
+func dropOldest[K comparable, V any](m map[K]V, last func(V) time.Time) {
+	var oldest K
 	var at time.Time
-	for k, t := range l.from {
-		if at.IsZero() || t.last.Before(at) {
-			oldest, at = k, t.last
+	first := true
+	for k, v := range m {
+		if t := last(v); first || t.Before(at) {
+			oldest, at, first = k, t, false
 		}
 	}
-	delete(l.from, oldest)
+	delete(m, oldest)
 }
